@@ -2,23 +2,90 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MobiCity Physics Rock Balancer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MobiCity | Optimized Physics Balancer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap" rel="stylesheet">
     <style>
-        body { margin: 0; overflow: hidden; background: #dfe4ea; font-family: 'Segoe UI', sans-serif; }
-        #ui { position: absolute; top: 20px; width: 100%; text-align: center; pointer-events: none; }
-        h1 { margin: 0; color: #2f3542; font-weight: 800; }
-        .hint { color: #57606f; font-size: 14px; margin-top: 5px; }
-        #reset { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); padding: 12px 30px; background: #2f3542; color: white; border: none; border-radius: 50px; cursor: pointer; font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+        :root {
+            --accent: #ff9900;
+            --glass: rgba(255, 255, 255, 0.03);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            color: #ffffff;
+        }
+
+        #overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(20px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            transition: opacity 0.5s ease;
+        }
+
+        .modal {
+            max-width: 460px;
+            padding: 50px;
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 40px;
+            text-align: center;
+            box-shadow: 0 40px 100px rgba(0,0,0,0.5);
+        }
+
+        .modal h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 6px; color: var(--accent); margin-bottom: 20px; }
+        .modal p { font-size: 20px; font-weight: 300; line-height: 1.6; color: #cbd5e1; margin-bottom: 35px; }
+
+        .btn-play {
+            padding: 18px 50px;
+            background: #ffffff;
+            color: #000000;
+            border: none;
+            border-radius: 100px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .btn-play:hover { transform: scale(1.1); box-shadow: 0 0 30px rgba(255,255,255,0.2); }
+
+        #hud { position: absolute; top: 40px; width: 100%; text-align: center; pointer-events: none; opacity: 0.5; }
+        #hud span { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; line-height: 1.6; display: block; }
+
+        #reset-zone { position: absolute; bottom: 40px; width: 100%; display: flex; justify-content: center; }
+        .btn-reset { background: transparent; color: rgba(255,255,255,0.4); border: 1px solid var(--border); padding: 10px 25px; border-radius: 100px; font-size: 11px; cursor: pointer; transition: 0.2s; }
+        .btn-reset:hover { color: #fff; border-color: #fff; }
     </style>
 </head>
 <body>
 
-    <div id="ui">
-        <h1>PHYSICS ROCK CHALLENGE</h1>
-        <p class="hint">Grab any corner to rotate • Use Scroll Wheel for manual spin</p>
+    <div id="overlay">
+        <div class="modal">
+            <h2>The Challenge</h2>
+            <p>High-Precision Physics Enabled.<br>Only 1% achieve the perfect balance.</p>
+            <button class="btn-play" onclick="initSimulation()">Begin Session</button>
+        </div>
     </div>
-    <button id="reset" onclick="location.reload()">RESTART CHALLENGE</button>
+
+    <div id="hud">
+        <span>Rock Balance Success Rate: 1%</span>
+        <span>Scroll Mouse to Rotate Held Rock</span>
+    </div>
+    
+    <div id="reset-zone">
+        <button class="btn-reset" onclick="location.reload()">RE-SYNC ENGINE</button>
+    </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
 
@@ -26,7 +93,8 @@
         const { Engine, Render, Runner, Bodies, Composite, Mouse, MouseConstraint, Body } = Matter;
 
         const engine = Engine.create();
-        engine.world.gravity.y = 1.5; 
+        const world = engine.world;
+        engine.gravity.y = 1.0; 
 
         const render = Render.create({
             element: document.body,
@@ -35,68 +103,75 @@
                 width: window.innerWidth,
                 height: window.innerHeight,
                 wireframes: false,
-                background: '#dfe4ea'
+                background: 'transparent',
+                pixelRatio: 1
             }
         });
 
         Render.run(render);
         const runner = Runner.create();
-        Runner.run(runner, engine);
 
-        const wallStyle = { fillStyle: '#2f3542' };
-        Composite.add(engine.world, [
-            Bodies.rectangle(window.innerWidth/2, window.innerHeight - 10, window.innerWidth, 20, { isStatic: true, render: wallStyle }),
-            Bodies.rectangle(10, window.innerHeight/2, 20, window.innerHeight, { isStatic: true, render: wallStyle }),
-            Bodies.rectangle(window.innerWidth - 10, window.innerHeight/2, 20, window.innerHeight, { isStatic: true, render: wallStyle }),
-            Bodies.rectangle(window.innerWidth/2, 10, window.innerWidth, 20, { isStatic: true, render: wallStyle })
+        const wallOptions = { isStatic: true, render: { fillStyle: '#0a0a0a' } };
+        Composite.add(world, [
+            Bodies.rectangle(window.innerWidth/2, window.innerHeight + 50, window.innerWidth, 100, wallOptions),
+            Bodies.rectangle(-25, window.innerHeight/2, 50, window.innerHeight, wallOptions),
+            Bodies.rectangle(window.innerWidth + 25, window.innerHeight/2, 50, window.innerHeight, wallOptions)
         ]);
 
-        function createRock(x, y) {
-            const sides = 8 + Math.floor(Math.random() * 4);
-            const radius = 50 + Math.random() * 20;
-            const points = [];
+        function createModernRock(x, y) {
+            const sides = 10;
+            const radius = 60 + Math.random() * 20;
+            const vertices = [];
             for (let i = 0; i < sides; i++) {
                 const angle = (i / sides) * Math.PI * 2;
                 const r = radius * (0.8 + Math.random() * 0.4);
-                points.push({ x: Math.cos(angle) * r, y: Math.sin(angle) * r });
+                vertices.push({ x: Math.cos(angle) * r, y: Math.sin(angle) * r });
             }
 
-            return Bodies.fromVertices(x, y, [points], {
-                friction: 0.9,
-                restitution: 0.01,
-                density: 0.005,
-                frictionAir: 0.02,
+            return Bodies.fromVertices(x, y, [vertices], {
+                friction: 1,
+                restitution: 0.1,
+                density: 0.01,
+                frictionAir: 0.05,
                 render: {
-                    fillStyle: ['#57606f', '#2f3542', '#747d8c', '#a4b0be'][Math.floor(Math.random() * 4)],
-                    strokeStyle: '#000',
-                    lineWidth: 1
+                    fillStyle: ['#1e293b', '#334155', '#475569'][Math.floor(Math.random() * 3)],
+                    strokeStyle: 'rgba(255,255,255,0.2)',
+                    lineWidth: 2
                 }
             });
         }
 
-        for (let i = 0; i < 4; i++) {
-            const rock = createRock(window.innerWidth/2 - 150 + (i * 100), window.innerHeight - 150);
-            if(rock) Composite.add(engine.world, rock);
+        function initSimulation() {
+            document.getElementById('overlay').style.opacity = '0';
+            setTimeout(() => {
+                document.getElementById('overlay').style.display = 'none';
+                Runner.run(runner, engine);
+
+                for (let i = 0; i < 4; i++) {
+                    const rock = createModernRock(window.innerWidth/2 - 180 + (i * 120), window.innerHeight - 300);
+                    if(rock) Composite.add(world, rock);
+                }
+            }, 500);
         }
 
         const mouse = Mouse.create(render.canvas);
         const mouseConstraint = MouseConstraint.create(engine, {
             mouse: mouse,
             constraint: {
-                stiffness: 0.08,
+                stiffness: 0.2,
                 damping: 0.1,
                 render: { visible: false }
             }
         });
 
-        Composite.add(engine.world, mouseConstraint);
+        Composite.add(world, mouseConstraint);
 
         window.addEventListener('wheel', (e) => {
             if (mouseConstraint.body) {
-                const torque = e.deltaY > 0 ? 0.2 : -0.2;
-                Body.setAngularVelocity(mouseConstraint.body, torque);
+                const rotationFactor = e.deltaY > 0 ? 0.005 : -0.005;
+                Body.setAngularVelocity(mouseConstraint.body, rotationFactor);
             }
-        });
+        }, { passive: true });
 
         window.addEventListener('resize', () => {
             render.canvas.width = window.innerWidth;
