@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MobiCity Physics Rock Balancer</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #dfe4ea; font-family: 'Segoe UI', sans-serif; }
+        #ui { position: absolute; top: 20px; width: 100%; text-align: center; pointer-events: none; }
+        h1 { margin: 0; color: #2f3542; font-weight: 800; }
+        .hint { color: #57606f; font-size: 14px; margin-top: 5px; }
+        #reset { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); padding: 12px 30px; background: #2f3542; color: white; border: none; border-radius: 50px; cursor: pointer; font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <h1>PHYSICS ROCK CHALLENGE</h1>
+        <p class="hint">Grab any corner to rotate • Use Scroll Wheel for manual spin</p>
+    </div>
+    <button id="reset" onclick="location.reload()">RESTART CHALLENGE</button>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+
+    <script>
+        const { Engine, Render, Runner, Bodies, Composite, Mouse, MouseConstraint, Body } = Matter;
+
+        const engine = Engine.create();
+        engine.world.gravity.y = 1.5; 
+
+        const render = Render.create({
+            element: document.body,
+            engine: engine,
+            options: {
+                width: window.innerWidth,
+                height: window.innerHeight,
+                wireframes: false,
+                background: '#dfe4ea'
+            }
+        });
+
+        Render.run(render);
+        const runner = Runner.create();
+        Runner.run(runner, engine);
+
+        const wallStyle = { fillStyle: '#2f3542' };
+        Composite.add(engine.world, [
+            Bodies.rectangle(window.innerWidth/2, window.innerHeight - 10, window.innerWidth, 20, { isStatic: true, render: wallStyle }),
+            Bodies.rectangle(10, window.innerHeight/2, 20, window.innerHeight, { isStatic: true, render: wallStyle }),
+            Bodies.rectangle(window.innerWidth - 10, window.innerHeight/2, 20, window.innerHeight, { isStatic: true, render: wallStyle }),
+            Bodies.rectangle(window.innerWidth/2, 10, window.innerWidth, 20, { isStatic: true, render: wallStyle })
+        ]);
+
+        function createRock(x, y) {
+            const sides = 8 + Math.floor(Math.random() * 4);
+            const radius = 50 + Math.random() * 20;
+            const points = [];
+            for (let i = 0; i < sides; i++) {
+                const angle = (i / sides) * Math.PI * 2;
+                const r = radius * (0.8 + Math.random() * 0.4);
+                points.push({ x: Math.cos(angle) * r, y: Math.sin(angle) * r });
+            }
+
+            return Bodies.fromVertices(x, y, [points], {
+                friction: 0.9,
+                restitution: 0.01,
+                density: 0.005,
+                frictionAir: 0.02,
+                render: {
+                    fillStyle: ['#57606f', '#2f3542', '#747d8c', '#a4b0be'][Math.floor(Math.random() * 4)],
+                    strokeStyle: '#000',
+                    lineWidth: 1
+                }
+            });
+        }
+
+        for (let i = 0; i < 4; i++) {
+            const rock = createRock(window.innerWidth/2 - 150 + (i * 100), window.innerHeight - 150);
+            if(rock) Composite.add(engine.world, rock);
+        }
+
+        const mouse = Mouse.create(render.canvas);
+        const mouseConstraint = MouseConstraint.create(engine, {
+            mouse: mouse,
+            constraint: {
+                stiffness: 0.08,
+                damping: 0.1,
+                render: { visible: false }
+            }
+        });
+
+        Composite.add(engine.world, mouseConstraint);
+
+        window.addEventListener('wheel', (e) => {
+            if (mouseConstraint.body) {
+                const torque = e.deltaY > 0 ? 0.2 : -0.2;
+                Body.setAngularVelocity(mouseConstraint.body, torque);
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            render.canvas.width = window.innerWidth;
+            render.canvas.height = window.innerHeight;
+        });
+    </script>
+</body>
+</html>
